@@ -1,9 +1,15 @@
 {
-  "actualizado": "2026-11-30T17:29:20Z",
+  "actualizado": "2026-12-02T00:29:37Z",
   "canal": "Abogado Cibernetico",
   "canal_id": "UCgipGAOra-KHwucH6Pjb3aw",
-  "total_videos": 9,
+  "total_videos": 10,
   "videos": [
+    {
+      "titulo": "TAPP: ¿el futuro de los pagos digitales en el Perú? | Análisis",
+      "fecha": "2026-12-01",
+      "tipo": "OTROS",
+      "url": "https://www.youtube.com/watch?v=K7LDWs75l7o"
+    },
     {
       "titulo": "Repaso de Desarrollo de Software Seguro: CIA, OWASP Top 10 y SDLC | Estudia conmigo",
       "fecha": "2026-10-12",
