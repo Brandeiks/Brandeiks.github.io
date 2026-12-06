@@ -10,7 +10,7 @@
   var DATOS = window.DATOS;
   var PUNTO = 0.5;                 // cada pregunta vale 0,5
   var NOTA_MAX = 20;
-  var NOTA_APROB = 13;            // nota mínima aprobatoria (UPC)
+  var NOTA_APROB = 13;            // nota mínima aprobatoria
   var LS_KEY = "sim-fund-cibersec:mejores";
 
   // ---- Estado de la sesión actual ----

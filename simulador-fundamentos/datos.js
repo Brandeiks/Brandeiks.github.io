@@ -146,8 +146,14 @@ window.DATOS = {
               op:["Uso obligatorio de firewalls certificados","Cifrado AES-256 en todos los sistemas","Protección de datos personales y derecho a la privacidad","Disponibilidad de la información en todo momento"], c:2,
               e:"La Ley 29733 (Perú) regula la protección de datos personales y la privacidad." },
             { t:"o", q:"Un ransomware paraliza la cadena de producción de una planta de alimentos en México. ¿Qué tipo de impacto es más crítico?",
-              op:["Disponibilidad","Autenticidad de usuarios","Integridad de datos académicos","Confidencialidad de clientes"], c:0,
-              e:"Al detener la producción, lo más crítico es la pérdida de Disponibilidad operativa." }
+              op:["Disponibilidad financiera","Autenticidad de usuarios","Integridad de datos académicos","Disponibilidad operativa en sistemas OT"], c:3,
+              e:"Al detener la producción (entorno OT), lo más crítico es la pérdida de disponibilidad operativa de los sistemas industriales." },
+            { t:"c", q:"Relacionar registros de Windows con lo que almacenan",
+              p:[["Application","Eventos de programas"],["Security","Auditoría de inicios de sesión"],["System","Eventos del sistema operativo"],["Setup","Instalación de actualizaciones"]],
+              e:"Application = apps; Security = auditoría de accesos; System = SO; Setup = instalación/actualizaciones." },
+            { t:"o", q:"¿Cuál de los siguientes atributos pertenece a la tríada CIA de la seguridad de la información?",
+              op:["Disponibilidad de los sistemas en horas no laborables","Capacidad de recuperación ante desastres naturales","Uso de firewalls en la red corporativa","Confidencialidad de la información sensible"], c:3,
+              e:"La tríada CIA es Confidencialidad, Integridad y Disponibilidad; la confidencialidad de la información sensible es uno de sus pilares." }
           ]
         },
 
@@ -268,7 +274,16 @@ window.DATOS = {
               e:"Los controles físicos (biometría, cámaras) protegen el acceso físico al servidor." },
             { t:"o", q:"Una empresa usa contraseñas almacenadas en texto plano en su base de datos. ¿Qué falla OWASP comete?",
               op:["A06 Outdated Components","A05 Security Misconfiguration","A02 Cryptographic Failures","A03 Injection"], c:2,
-              e:"No cifrar/hashear contraseñas es un fallo criptográfico (A02 Cryptographic Failures)." }
+              e:"No cifrar/hashear contraseñas es un fallo criptográfico (A02 Cryptographic Failures)." },
+            { t:"o", q:"Durante una auditoría, se detecta que los parches de seguridad no se aplican desde hace tres meses. ¿Qué control se ha descuidado?",
+              op:["Gestión de accesos","Gestión de incidentes","Control criptográfico","Gestión de vulnerabilidades"], c:3,
+              e:"No aplicar parches a tiempo es un fallo en la gestión de vulnerabilidades (patch management)." },
+            { t:"o", q:"¿Qué diferencia principal existe entre virus y gusano?",
+              op:["El gusano requiere ejecución manual","El gusano se propaga sin intervención del usuario","El virus usa cifrado simétrico","El virus no afecta redes locales"], c:1,
+              e:"El gusano se propaga solo por la red; el virus necesita que el usuario ejecute el archivo infectado." },
+            { t:"o", q:"¿Qué tipo de amenaza representa un empleado que copia información sensible y la vende externamente?",
+              op:["Script kiddie","Ransomware","Insider threat","Hacktivismo"], c:2,
+              e:"Un empleado interno que abusa de su acceso para robar y vender datos es una amenaza interna (insider threat)." }
           ]
         },
 
@@ -386,7 +401,19 @@ window.DATOS = {
               e:"Un CSIRT integra detección, respuesta coordinada y comunicación oficial." },
             { t:"c", q:"Relacionar tácticas de MITRE ATT&CK con su descripción",
               p:[["InitialAccess","Ingreso al entorno objetivo"],["LateralMovement","Desplazamiento entre sistemas"],["Exfiltration","Robo y envío de datos"],["Persistence","Mantener acceso tras explotación"]],
-              e:"Acceso inicial → persistencia → movimiento lateral → exfiltración, dentro del ciclo de ataque." }
+              e:"Acceso inicial → persistencia → movimiento lateral → exfiltración, dentro del ciclo de ataque." },
+            { t:"c", q:"Relacionar técnicas de detección con su enfoque",
+              p:[["Signature-Based","Comparación contra patrones conocidos"],["Anomaly-Based","Detección de comportamientos inusuales"],["Heuristic-Based","Reglas basadas en lógica y experiencia"],["Behavioral Analysis","Monitoreo de acciones del usuario"]],
+              e:"Firmas = patrones conocidos; anomalías = desvíos del comportamiento normal; heurística = reglas lógicas; análisis conductual = monitoreo del usuario." },
+            { t:"c", q:"Relacionar controles IAM con su función",
+              p:[["MFA","Agregar factores adicionales de verificación"],["Least Privilege","Permisos mínimos necesarios"],["Role-Based Access","Asignación por funciones o roles"],["Account Review","Revisión periódica de accesos"]],
+              e:"MFA refuerza la verificación; mínimo privilegio limita permisos; RBAC asigna por rol; la revisión de cuentas audita accesos periódicamente." },
+            { t:"o", q:"Un pentester realiza un escaneo no autorizado a una empresa. Según la Ley 30096, ¿qué sanción aplica?",
+              op:["Solo multa administrativa","3 a 5 años por acceso ilegal a sistemas","Decomiso sin pena","3 a 5 años por acceso legítimo"], c:1,
+              e:"La Ley 30096 (Delitos Informáticos, Perú) sanciona el acceso ilícito a sistemas con pena privativa de libertad." },
+            { t:"c", q:"Relacionar conceptos de CSIRT con responsabilidades",
+              p:[["Triage","Clasificación inicial del incidente"],["Containment","Aislamiento de sistemas afectados"],["Forensics","Análisis de evidencias digitales"],["Reporting","Comunicación formal a autoridades y directivos"]],
+              e:"Triage prioriza; contención aísla; forense analiza evidencias; reporte comunica formalmente." }
           ]
         },
 
@@ -507,7 +534,16 @@ window.DATOS = {
               e:"A01 control de acceso; A02 cifrado; A03 inyección; A05 mala configuración." },
             { t:"c", q:"Relacionar controles de hardening con su objetivo",
               p:[["Deshabilitar servicios innecesarios","Reducir superficie de ataque del sistema"],["Aplicar parches de seguridad","Corregir vulnerabilidades explotables"],["Configurar firewall host-based","Restringir tráfico entrante y saliente"],["Activar registro de eventos","Aumentar trazabilidad para detección de incidentes"]],
-              e:"Menos servicios y parches al día reducen y corrigen; firewall y logs restringen y trazan." }
+              e:"Menos servicios y parches al día reducen y corrigen; firewall y logs restringen y trazan." },
+            { t:"c", q:"Relacionar capas de seguridad cloud con su control",
+              p:[["IAM","Gestión de accesos y roles"],["Security Groups","Filtrado de tráfico entrante-saliente"],["Cifrado en reposo","Protección de datos almacenados"],["Logging","Auditoría y trazabilidad de eventos"]],
+              e:"IAM gestiona identidades; los security groups filtran tráfico; el cifrado en reposo protege los datos guardados; el logging da trazabilidad." },
+            { t:"o", q:"Una empresa de energía quiere aplicar NIST CSF 2.0. ¿Qué función se encarga de «restaurar servicios y capacidades tras un incidente»?",
+              op:["Respond","Protect","Recover","Identify"], c:2,
+              e:"La función Recover (Recuperar) restablece los servicios y capacidades afectados tras un incidente." },
+            { t:"c", q:"Relacionar estándares con su objetivo principal",
+              p:[["ISO 27001","Implementación de un SGSI certificable"],["NIST CSF","Gestión de riesgos flexible por funciones"],["PCI DSS","Protección de datos de tarjetas de pago"],["IEC 62443","Seguridad para sistemas industriales OT"]],
+              e:"ISO 27001 = SGSI certificable; NIST CSF = marco por funciones; PCI DSS = tarjetas de pago; IEC 62443 = seguridad OT/industrial." }
           ]
         }
 
