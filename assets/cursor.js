@@ -10,16 +10,36 @@
    ============================================================ */
 
 /* Adornos de temporada: como este archivo esta en todas las paginas, desde aqui
-   se carga assets/halloween.js (junto a este archivo) solo en octubre, segun la
-   fecha del visitante. Para probar: ?halloween=1 los enciende y ?halloween=0 los
-   apaga en cualquier fecha. Va antes del cursor porque este se corta en tactil. */
+   se carga assets/halloween.js en octubre y assets/navidad.js en diciembre, segun
+   la fecha del visitante. Para probar en cualquier fecha: ?halloween=1 / ?halloween=0
+   y ?navidad=1 / ?navidad=0. Va antes del cursor porque este se corta en tactil. */
 (function () {
-  var forzado = /[?&]halloween=([01])/.exec(location.search);
-  var activo = forzado ? forzado[1] === '1' : new Date().getMonth() === 9;
   var yo = document.currentScript && document.currentScript.src;
-  if (!activo || !yo) return;
+  if (!yo) return;
+  var mes = new Date().getMonth();
+  var q = location.search;
+  var temporadas = [
+    { nombre: 'halloween', mes: 9,  archivo: 'halloween.js' },
+    { nombre: 'navidad',   mes: 11, archivo: 'navidad.js' }
+  ];
+  var forzada = null;
+  temporadas.forEach(function (t) {
+    var m = new RegExp('[?&]' + t.nombre + '=([01])').exec(q);
+    t.param = m ? m[1] : null;
+    if (t.param === '1') forzada = t;
+  });
+  var elegida = forzada;
+  if (!elegida) {
+    for (var i = 0; i < temporadas.length; i++) {
+      if (temporadas[i].mes === mes && temporadas[i].param !== '0') {
+        elegida = temporadas[i];
+        break;
+      }
+    }
+  }
+  if (!elegida) return;
   var s = document.createElement('script');
-  s.src = yo.replace(/cursor\.js(\?.*)?$/, 'halloween.js');
+  s.src = yo.replace(/cursor\.js(\?.*)?$/, elegida.archivo);
   document.head.appendChild(s);
 })();
 
