@@ -1,21 +1,60 @@
 /* ============================================================
-   Simulador de Exámenes · Fundamentos de Ciberseguridad
-   Lógica: selección de ciclo/examen/modo, examen y práctica,
-   cronómetro, corrección sobre 20 y repaso con explicaciones.
-   Datos: datos.js (window.DATOS). Todo en el navegador.
+   Simulador de Exámenes
+   Lógica: selección de ciclo → curso → examen y modo, examen y
+   práctica, cronómetro, corrección sobre 20 y repaso.
+   Todo corre en el navegador.
+
+   CÓMO AÑADIR EXÁMENES
+   --------------------
+   Cada curso de cada ciclo es un archivo en datos/, con nombre
+   <ciclo>-<curso>.js (p. ej. datos/2026-2-redes.js), que hace:
+
+     (window.BANCO = window.BANCO || []).push({
+       ciclo: "2026-2",
+       curso: { id: "redes", nombre: "Redes y Comunicaciones" },
+       examenes: [
+         { id: "pc1", nombre: "Práctica Calificada 1", abrev: "PC1",
+           desc: "Temas del examen…", preguntas: [ … ] }
+       ]
+     });
+
+   y se carga con un <script src="datos/…"> en index.html, antes
+   de app.js. Ciclos y cursos aparecen solos en los selectores
+   (el ciclo más reciente primero). Para añadir otro examen a un
+   curso ya subido, se agrega a su arreglo examenes.
+
+   Formato de pregunta:
+     t: "o"  opción múltiple: q, op[], c (índice correcto), e
+     t: "c"  coincidencia: q, p[[izq, der], …] (pares correctos), e
+     t: "r"  completar: q, r[] (respuestas aceptadas, se comparan
+             sin espacios ni mayúsculas; la 1.ª es la que se muestra),
+             ej (ejemplo de formato, opcional), e
+     cod     (opcional, cualquier tipo) código que acompaña al enunciado
+   La nota es proporcional sobre 20, sin importar el nº de preguntas.
    ============================================================ */
 (function () {
   "use strict";
 
-  var DATOS = window.DATOS;
-  var PUNTO = 0.5;                 // cada pregunta vale 0,5
+  // ---- Índice: ciclos (más reciente primero) → cursos → exámenes ----
+  var CICLOS = [];
+  (window.BANCO || []).forEach(function (b) {
+    var ciclo = CICLOS.filter(function (c) { return c.id === b.ciclo; })[0];
+    if (!ciclo) { ciclo = { id: b.ciclo, nombre: b.ciclo, cursos: [] }; CICLOS.push(ciclo); }
+    ciclo.cursos.push({ id: b.curso.id, nombre: b.curso.nombre, examenes: b.examenes });
+  });
+  CICLOS.sort(function (a, b) { return a.id < b.id ? 1 : (a.id > b.id ? -1 : 0); });
+  CICLOS.forEach(function (c) {
+    c.cursos.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); });
+  });
   var NOTA_MAX = 20;
+  var PUNTO = 1;                   // valor de cada pregunta: NOTA_MAX / nº de preguntas (se fija al iniciar)
   var NOTA_APROB = 13;            // nota mínima aprobatoria
-  var LS_KEY = "sim-fund-cibersec:mejores";
+  var LS_KEY = "sim-examenes:mejores";
 
   // ---- Estado de la sesión actual ----
   var S = {
     ciclo: null,
+    curso: null,
     examen: null,      // objeto examen o {aleatorio:true}
     modo: "examen",    // "examen" | "practica"
     conTimer: false,
@@ -61,10 +100,25 @@
     try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; }
     catch (e) { return {}; }
   }
-  function claveMejor(cicloId, examenId) { return cicloId + "/" + examenId; }
-  function guardarMejor(cicloId, examenId, nota) {
+  function migrarMejores() {
+    // Notas guardadas por el antiguo simulador de Fundamentos (clave "2025-2/pc1")
+    try {
+      var viejo = JSON.parse(localStorage.getItem("sim-fund-cibersec:mejores"));
+      if (!viejo) return;
+      var m = leerMejores();
+      Object.keys(viejo).forEach(function (k) {
+        var partes = k.split("/");
+        var nueva = partes[0] + "/fundamentos-ciberseguridad/" + partes[1];
+        if (m[nueva] == null || viejo[k] > m[nueva]) m[nueva] = viejo[k];
+      });
+      localStorage.setItem(LS_KEY, JSON.stringify(m));
+      localStorage.removeItem("sim-fund-cibersec:mejores");
+    } catch (e) {}
+  }
+  function claveMejor(examenId) { return S.ciclo.id + "/" + S.curso.id + "/" + examenId; }
+  function guardarMejor(examenId, nota) {
     var m = leerMejores();
-    var k = claveMejor(cicloId, examenId);
+    var k = claveMejor(examenId);
     if (m[k] == null || nota > m[k]) { m[k] = nota; }
     try { localStorage.setItem(LS_KEY, JSON.stringify(m)); } catch (e) {}
   }
@@ -83,14 +137,14 @@
     // Selector de ciclo
     var selCiclo = $("#sel-ciclo");
     selCiclo.innerHTML = "";
-    DATOS.ciclos.forEach(function (c) {
+    CICLOS.forEach(function (c) {
       var o = crear("option"); o.value = c.id; o.textContent = c.nombre;
       selCiclo.appendChild(o);
     });
-    if (!S.ciclo) S.ciclo = DATOS.ciclos[0];
+    if (!S.ciclo) S.ciclo = CICLOS[0];
     selCiclo.value = S.ciclo.id;
 
-    pintarExamenes();
+    pintarCursos();
     // Modo
     document.querySelectorAll('input[name="modo"]').forEach(function (r) {
       r.checked = (r.value === S.modo);
@@ -102,14 +156,33 @@
     actualizarBotonIniciar();
   }
 
+  function pintarCursos() {
+    S.ciclo = CICLOS.filter(function (c) { return c.id === $("#sel-ciclo").value; })[0] || CICLOS[0];
+    var selCurso = $("#sel-curso");
+    selCurso.innerHTML = "";
+    S.ciclo.cursos.forEach(function (c) {
+      var o = crear("option"); o.value = c.id; o.textContent = c.nombre;
+      selCurso.appendChild(o);
+    });
+    var previo = S.curso && S.ciclo.cursos.filter(function (c) { return c.id === S.curso.id; })[0];
+    selCurso.value = (previo || S.ciclo.cursos[0]).id;
+    pintarExamenes();
+  }
+
+  function actualizarUrl() {
+    if (!window.history || !history.replaceState) return;
+    history.replaceState(null, "", "?ciclo=" + encodeURIComponent(S.ciclo.id) + "&curso=" + encodeURIComponent(S.curso.id));
+  }
+
   function pintarExamenes() {
     var cont = $("#lista-examenes");
     cont.innerHTML = "";
     var mejores = leerMejores();
-    S.ciclo = DATOS.ciclos.filter(function (c) { return c.id === $("#sel-ciclo").value; })[0] || DATOS.ciclos[0];
+    S.curso = S.ciclo.cursos.filter(function (c) { return c.id === $("#sel-curso").value; })[0] || S.ciclo.cursos[0];
+    actualizarUrl();
 
-    S.ciclo.examenes.forEach(function (ex) {
-      var mejor = mejores[claveMejor(S.ciclo.id, ex.id)];
+    S.curso.examenes.forEach(function (ex) {
+      var mejor = mejores[claveMejor(ex.id)];
       var card = crear("button", "ex-card");
       card.type = "button";
       card.dataset.id = ex.id;
@@ -124,16 +197,17 @@
       cont.appendChild(card);
     });
 
-    // Tarjeta Aleatorio
-    var total = S.ciclo.examenes.reduce(function (n, e) { return n + e.preguntas.length; }, 0);
+    // Tarjeta Aleatorio (solo si el curso tiene más de un examen)
+    if (S.curso.examenes.length < 2) return;
+    var total = S.curso.examenes.reduce(function (n, e) { return n + e.preguntas.length; }, 0);
     var card = crear("button", "ex-card ex-card-aleatorio");
     card.type = "button";
     card.dataset.id = "__aleatorio__";
     card.innerHTML =
       '<span class="ex-abrev">MIX</span>' +
       '<span class="ex-nombre">Aleatorio</span>' +
-      '<span class="ex-desc">Mezcla preguntas de los 4 exámenes del ciclo. Ideal para repasar todo.</span>' +
-      '<span class="ex-meta">40 preguntas al azar · de ' + total + '</span>';
+      '<span class="ex-desc">Mezcla preguntas de los ' + S.curso.examenes.length + ' exámenes del curso. Ideal para repasar todo.</span>' +
+      '<span class="ex-meta">' + Math.min(40, total) + ' preguntas al azar · de ' + total + '</span>';
     card.addEventListener("click", function () {
       seleccionarExamen({ aleatorio: true, id: "__aleatorio__", nombre: "Aleatorio", abrev: "MIX" }, card);
     });
@@ -159,12 +233,14 @@
     if (p.t === "o") {
       var opciones = p.op.map(function (txt, i) { return { txt: txt, ok: i === p.c }; });
       opciones = barajar(opciones);
-      return { t: "o", q: p.q, e: p.e, opciones: opciones, correctaOk: opciones.map(function (o) { return o.ok; }), resp: null };
+      return { t: "o", q: p.q, e: p.e, cod: p.cod, opciones: opciones, correctaOk: opciones.map(function (o) { return o.ok; }), resp: null };
+    } else if (p.t === "r") {
+      return { t: "r", q: p.q, e: p.e, cod: p.cod, ej: p.ej, r: p.r, resp: "" };
     } else {
       // coincidencia
       var izq = p.p.map(function (par) { return { izq: par[0], der: par[1] }; });
       var derechas = barajar(p.p.map(function (par) { return par[1]; }));
-      return { t: "c", q: p.q, e: p.e, izq: izq, derechas: derechas, resp: izq.map(function () { return ""; }) };
+      return { t: "c", q: p.q, e: p.e, cod: p.cod, izq: izq, derechas: derechas, resp: izq.map(function () { return ""; }) };
     }
   }
 
@@ -172,7 +248,7 @@
     var base;
     if (S.examen.aleatorio) {
       var todas = [];
-      S.ciclo.examenes.forEach(function (ex) {
+      S.curso.examenes.forEach(function (ex) {
         ex.preguntas.forEach(function (p) { todas.push(p); });
       });
       base = barajar(todas).slice(0, 40);
@@ -180,6 +256,7 @@
       base = barajar(S.examen.preguntas.slice());
     }
     S.preguntas = base.map(prepararPregunta);
+    PUNTO = NOTA_MAX / S.preguntas.length;
   }
 
   // ============================================================
@@ -201,7 +278,7 @@
 
     // Título
     var nombre = S.examen.aleatorio ? "Aleatorio" : S.examen.nombre;
-    $("#quiz-titulo").textContent = nombre + " · " + S.ciclo.nombre;
+    $("#quiz-titulo").textContent = nombre + " · " + S.curso.nombre + " · " + S.ciclo.nombre;
     $("#quiz-modo").textContent = S.modo === "practica" ? "MODO PRÁCTICA" : "MODO EXAMEN";
 
     // Timer
@@ -246,6 +323,7 @@
   }
   function respondida(p) {
     if (p.t === "o") return p.resp != null;
+    if (p.t === "r") return p.resp.trim() !== "";
     return p.resp.some(function (r) { return r !== ""; });
   }
   function actualizarPaleta() {
@@ -269,14 +347,20 @@
     var cont = $("#quiz-pregunta");
     cont.innerHTML = "";
 
-    var badge = crear("span", "q-badge " + (p.t === "o" ? "q-badge-op" : "q-badge-co"),
-      p.t === "o" ? "OPCIÓN MÚLTIPLE" : "COINCIDENCIA");
+    var TIPOS = {
+      o: ["q-badge-op", "OPCIÓN MÚLTIPLE"],
+      c: ["q-badge-co", "COINCIDENCIA"],
+      r: ["q-badge-re", "COMPLETAR EL ESPACIO EN BLANCO"]
+    };
+    var badge = crear("span", "q-badge " + TIPOS[p.t][0], TIPOS[p.t][1]);
     cont.appendChild(badge);
 
     var enun = crear("h2", "q-enun", esc(p.q));
     cont.appendChild(enun);
+    if (p.cod) cont.appendChild(crear("pre", "q-code", esc(p.cod)));
 
     if (p.t === "o") pintarOpcion(p, cont);
+    else if (p.t === "r") pintarRespuesta(p, cont);
     else pintarCoincidencia(p, cont);
 
     // Modo práctica: botón comprobar + feedback
@@ -333,6 +417,32 @@
     cont.appendChild(lista);
   }
 
+  function pintarRespuesta(p, cont) {
+    var caja = crear("div", "q-resp");
+    var id = "resp-" + S.idx;
+    caja.innerHTML =
+      '<label class="q-resp-label" for="' + id + '">Tu respuesta</label>' +
+      '<input type="text" class="q-resp-input" id="' + id + '" autocomplete="off" spellcheck="false">' +
+      (p.ej ? '<p class="q-resp-ej">' + esc(p.ej) + '</p>' : '');
+    var input = caja.querySelector("input");
+    input.value = p.resp;
+    if (S.modo === "practica" && p._comprobada) {
+      input.disabled = true;
+      var bien = puntuarPregunta(p) > 0;
+      caja.classList.add(bien ? "correcta" : "incorrecta");
+      if (!bien) caja.appendChild(crear("div", "q-co-correcta", "✓ " + esc(p.r[0])));
+    }
+    input.addEventListener("input", function () {
+      p.resp = input.value;
+      actualizarPaleta();
+    });
+    cont.appendChild(caja);
+  }
+
+  function normalizar(t) {
+    return String(t).toLowerCase().replace(/\s+/g, "").replace(/\.$/, "");
+  }
+
   function pintarCoincidencia(p, cont) {
     var intro = crear("p", "q-co-intro", "Elige la opción que corresponde a cada elemento.");
     cont.appendChild(intro);
@@ -370,7 +480,7 @@
     var frac = punt / PUNTO;
     var clase = frac === 1 ? "ok" : (frac === 0 ? "mal" : "parcial");
     var texto = frac === 1 ? "¡Correcto!" :
-      (frac === 0 ? "Incorrecto" : "Parcialmente correcto (" + punt.toFixed(2) + "/" + PUNTO + ")");
+      (frac === 0 ? "Incorrecto" : "Parcialmente correcto (" + punt.toFixed(2) + "/" + PUNTO.toFixed(2) + ")");
     fb.className = "q-feedback mostrada " + clase;
     fb.innerHTML = '<p class="q-fb-res">' + texto + '</p>' +
       (p.e ? '<p class="q-fb-exp">' + esc(p.e) + '</p>' : '');
@@ -383,6 +493,9 @@
     if (p.t === "o") {
       if (p.resp == null) return 0;
       return p.opciones[p.resp].ok ? PUNTO : 0;
+    } else if (p.t === "r") {
+      var tuya = normalizar(p.resp);
+      return tuya !== "" && p.r.some(function (r) { return normalizar(r) === tuya; }) ? PUNTO : 0;
     } else {
       var ok = 0;
       p.izq.forEach(function (par, i) { if (p.resp[i] === par.der) ok++; });
@@ -415,7 +528,7 @@
     var nota = calcularNota();
     var tiempo = Date.now() - S.inicio;
     var examenId = S.examen.aleatorio ? "__aleatorio__" : S.examen.id;
-    if (!S.examen.aleatorio) guardarMejor(S.ciclo.id, examenId, nota);
+    if (!S.examen.aleatorio) guardarMejor(examenId, nota);
 
     var aciertos = 0, parciales = 0;
     S.preguntas.forEach(function (p) {
@@ -437,7 +550,7 @@
       '</div>' +
       '<div class="res-detalle">' +
         '<p class="res-estado ' + (aprob ? "ok" : "mal") + '">' + (aprob ? "APROBADO" : "DESAPROBADO") + '</p>' +
-        '<p class="res-linea">' + (S.examen.aleatorio ? "Aleatorio" : esc(S.examen.nombre)) + ' · ' + esc(S.ciclo.nombre) + '</p>' +
+        '<p class="res-linea">' + (S.examen.aleatorio ? "Aleatorio" : esc(S.examen.nombre)) + ' · ' + esc(S.curso.nombre) + ' · ' + esc(S.ciclo.nombre) + '</p>' +
         '<p class="res-linea">' + aciertos + ' correctas · ' + parciales + ' parciales · ' +
           (S.preguntas.length - aciertos - parciales) + ' incorrectas de ' + S.preguntas.length + '</p>' +
         '<p class="res-linea">Tiempo: ' + fmtTiempo(tiempo) + (porTiempo ? ' (se agotó el tiempo)' : '') + '</p>' +
@@ -461,10 +574,18 @@
       var icono = frac === 1 ? "✓" : (frac === 0 ? "✕" : "≈");
       var html = '<div class="rep-cab"><span class="rep-icono">' + icono + '</span>' +
         '<span class="rep-num">P' + (i + 1) + '</span>' +
-        '<span class="rep-punt">' + punt.toFixed(2) + '/' + PUNTO + '</span></div>' +
-        '<p class="rep-enun">' + esc(p.q) + '</p>';
+        '<span class="rep-punt">' + punt.toFixed(2) + '/' + PUNTO.toFixed(2) + '</span></div>' +
+        '<p class="rep-enun">' + esc(p.q) + '</p>' +
+        (p.cod ? '<details class="rep-code"><summary>Ver código</summary><pre class="q-code">' + esc(p.cod) + '</pre></details>' : '');
 
-      if (p.t === "o") {
+      if (p.t === "r") {
+        var ok = frac === 1;
+        html += '<ul class="rep-ops">' +
+          '<li class="rep-correcta">' + esc(p.r[0]) + '<span class="rep-marca"> ✓ respuesta correcta</span></li>' +
+          (p.resp.trim() !== "" && !ok ? '<li class="rep-elegida-mal">' + esc(p.resp.trim()) + '<span class="rep-marca"> ← tu respuesta</span></li>' : '') +
+          '</ul>';
+        if (p.resp.trim() === "") html += '<p class="rep-sinresp">No respondida</p>';
+      } else if (p.t === "o") {
         html += '<ul class="rep-ops">';
         p.opciones.forEach(function (o, k) {
           var cls = "";
@@ -501,6 +622,11 @@
   function enlazar() {
     $("#sel-ciclo").addEventListener("change", function () {
       S.examen = null;
+      pintarCursos();
+      actualizarBotonIniciar();
+    });
+    $("#sel-curso").addEventListener("change", function () {
+      S.examen = null;
       pintarExamenes();
       actualizarBotonIniciar();
     });
@@ -530,13 +656,51 @@
   }
 
   // ---- Arranque ----
-  if (!DATOS || !DATOS.ciclos || !DATOS.ciclos.length) {
+  if (!CICLOS.length) {
     document.addEventListener("DOMContentLoaded", function () {
       $("#pantalla-inicio").innerHTML = '<p class="estado error">No se pudieron cargar las preguntas.</p>';
     });
     return;
   }
+  // Estadísticas del encabezado, calculadas del banco
+  function pintarStats() {
+    var cursos = {}, examenes = 0, preguntas = 0;
+    CICLOS.forEach(function (c) {
+      c.cursos.forEach(function (cu) {
+        cursos[cu.id] = true;
+        examenes += cu.examenes.length;
+        cu.examenes.forEach(function (e) { preguntas += e.preguntas.length; });
+      });
+    });
+    var poner = function (id, n) { var el = document.getElementById(id); if (el) el.textContent = n; };
+    poner("stat-ciclos", CICLOS.length);
+    poner("stat-cursos", Object.keys(cursos).length);
+    poner("stat-examenes", examenes);
+    poner("stat-preguntas", preguntas);
+  }
+
+  // Ciclo y curso iniciales: los de la URL (?ciclo=…&curso=…) o el ciclo más reciente
+  function leerUrl() {
+    var q = {};
+    location.search.replace(/^\?/, "").split("&").forEach(function (par) {
+      var kv = par.split("=");
+      if (kv[0]) q[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || "");
+    });
+    var ciclo = CICLOS.filter(function (c) { return c.id === q.ciclo; })[0];
+    if (!ciclo && q.curso) {
+      // Solo curso: el ciclo más reciente en el que exista
+      ciclo = CICLOS.filter(function (c) { return c.cursos.some(function (cu) { return cu.id === q.curso; }); })[0];
+    }
+    if (ciclo) {
+      S.ciclo = ciclo;
+      S.curso = ciclo.cursos.filter(function (cu) { return cu.id === q.curso; })[0] || null;
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    migrarMejores();
+    leerUrl();
+    pintarStats();
     enlazar();
     renderInicio();
   });
