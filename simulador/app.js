@@ -29,8 +29,10 @@
      t: "r"  completar: q, r[] (respuestas aceptadas, se comparan
              sin espacios ni mayúsculas; la 1.ª es la que se muestra),
              ej (ejemplo de formato, opcional), e
+     t: "d"  desarrollo (ensayo): q, m (respuesta modelo, admite \n).
+             No suma a la nota: se compara con la respuesta modelo.
      cod     (opcional, cualquier tipo) código que acompaña al enunciado
-   La nota es proporcional sobre 20, sin importar el nº de preguntas.
+   La nota es proporcional sobre 20 sobre las preguntas que puntúan.
    ============================================================ */
 (function () {
   "use strict";
@@ -88,6 +90,12 @@
     }
     return a;
   }
+  function puntua(p) { return p.t !== "d"; }
+  function contar(lista) {
+    var d = lista.filter(function (p) { return p.t === "d"; }).length;
+    return (lista.length - d) + " preguntas" + (d ? " + " + d + " de desarrollo" : "");
+  }
+
   function fmtTiempo(ms) {
     var s = Math.max(0, Math.round(ms / 1000));
     var m = Math.floor(s / 60);
@@ -190,7 +198,7 @@
         '<span class="ex-abrev">' + esc(ex.abrev) + '</span>' +
         '<span class="ex-nombre">' + esc(ex.nombre) + '</span>' +
         '<span class="ex-desc">' + esc(ex.desc) + '</span>' +
-        '<span class="ex-meta">' + ex.preguntas.length + ' preguntas' +
+        '<span class="ex-meta">' + contar(ex.preguntas) +
           (mejor != null ? ' · <span class="ex-mejor">mejor: ' + mejor.toFixed(2) + '/20</span>' : '') +
         '</span>';
       card.addEventListener("click", function () { seleccionarExamen(ex, card); });
@@ -199,7 +207,7 @@
 
     // Tarjeta Aleatorio (solo si el curso tiene más de un examen)
     if (S.curso.examenes.length < 2) return;
-    var total = S.curso.examenes.reduce(function (n, e) { return n + e.preguntas.length; }, 0);
+    var total = S.curso.examenes.reduce(function (n, e) { return n + e.preguntas.filter(puntua).length; }, 0);
     var card = crear("button", "ex-card ex-card-aleatorio");
     card.type = "button";
     card.dataset.id = "__aleatorio__";
@@ -236,6 +244,8 @@
       return { t: "o", q: p.q, e: p.e, cod: p.cod, opciones: opciones, correctaOk: opciones.map(function (o) { return o.ok; }), resp: null };
     } else if (p.t === "r") {
       return { t: "r", q: p.q, e: p.e, cod: p.cod, ej: p.ej, r: p.r, resp: "" };
+    } else if (p.t === "d") {
+      return { t: "d", q: p.q, e: p.e, cod: p.cod, m: p.m, resp: "" };
     } else {
       // coincidencia
       var izq = p.p.map(function (par) { return { izq: par[0], der: par[1] }; });
@@ -249,14 +259,16 @@
     if (S.examen.aleatorio) {
       var todas = [];
       S.curso.examenes.forEach(function (ex) {
-        ex.preguntas.forEach(function (p) { todas.push(p); });
+        ex.preguntas.forEach(function (p) { if (puntua(p)) todas.push(p); });
       });
       base = barajar(todas).slice(0, 40);
     } else {
       base = barajar(S.examen.preguntas.slice());
     }
+    // Las de desarrollo van al final, como en el examen original
+    base = base.filter(puntua).concat(base.filter(function (p) { return !puntua(p); }));
     S.preguntas = base.map(prepararPregunta);
-    PUNTO = NOTA_MAX / S.preguntas.length;
+    PUNTO = NOTA_MAX / Math.max(1, S.preguntas.filter(puntua).length);
   }
 
   // ============================================================
@@ -323,7 +335,7 @@
   }
   function respondida(p) {
     if (p.t === "o") return p.resp != null;
-    if (p.t === "r") return p.resp.trim() !== "";
+    if (p.t === "r" || p.t === "d") return p.resp.trim() !== "";
     return p.resp.some(function (r) { return r !== ""; });
   }
   function actualizarPaleta() {
@@ -350,7 +362,8 @@
     var TIPOS = {
       o: ["q-badge-op", "OPCIÓN MÚLTIPLE"],
       c: ["q-badge-co", "COINCIDENCIA"],
-      r: ["q-badge-re", "COMPLETAR EL ESPACIO EN BLANCO"]
+      r: ["q-badge-re", "COMPLETAR EL ESPACIO EN BLANCO"],
+      d: ["q-badge-de", "DESARROLLO · NO PUNTÚA"]
     };
     var badge = crear("span", "q-badge " + TIPOS[p.t][0], TIPOS[p.t][1]);
     cont.appendChild(badge);
@@ -361,6 +374,7 @@
 
     if (p.t === "o") pintarOpcion(p, cont);
     else if (p.t === "r") pintarRespuesta(p, cont);
+    else if (p.t === "d") pintarDesarrollo(p, cont);
     else pintarCoincidencia(p, cont);
 
     // Modo práctica: botón comprobar + feedback
@@ -371,7 +385,7 @@
       if (p._comprobada) {
         mostrarFeedbackPractica(p, fb, cont);
       } else {
-        var btn = crear("button", "btn btn-principal q-comprobar", "Comprobar");
+        var btn = crear("button", "btn btn-principal q-comprobar", p.t === "d" ? "Ver respuesta modelo" : "Comprobar");
         btn.type = "button";
         btn.addEventListener("click", function () {
           p._comprobada = true;
@@ -439,6 +453,24 @@
     cont.appendChild(caja);
   }
 
+  function pintarDesarrollo(p, cont) {
+    var caja = crear("div", "q-resp q-des");
+    var id = "des-" + S.idx;
+    caja.innerHTML =
+      '<label class="q-resp-label" for="' + id + '">Tu respuesta</label>' +
+      '<textarea class="q-des-input" id="' + id + '" rows="9" spellcheck="true"></textarea>' +
+      '<p class="q-resp-ej">Pregunta de desarrollo: no suma a la nota. ' +
+        (S.modo === "practica" ? 'Escribe tu respuesta y compárala con la respuesta modelo.' : 'Al final verás la respuesta modelo para compararla.') + '</p>';
+    var input = caja.querySelector("textarea");
+    input.value = p.resp;
+    if (S.modo === "practica" && p._comprobada) input.readOnly = true;
+    input.addEventListener("input", function () {
+      p.resp = input.value;
+      actualizarPaleta();
+    });
+    cont.appendChild(caja);
+  }
+
   function normalizar(t) {
     return String(t).toLowerCase().replace(/\s+/g, "").replace(/\.$/, "");
   }
@@ -476,6 +508,11 @@
   }
 
   function mostrarFeedbackPractica(p, fb, cont) {
+    if (p.t === "d") {
+      fb.className = "q-feedback mostrada modelo";
+      fb.innerHTML = '<p class="q-fb-res">Respuesta modelo</p><p class="q-fb-exp q-modelo">' + esc(p.m) + '</p>';
+      return;
+    }
     var punt = puntuarPregunta(p);
     var frac = punt / PUNTO;
     var clase = frac === 1 ? "ok" : (frac === 0 ? "mal" : "parcial");
@@ -490,6 +527,7 @@
   //  PUNTUAR
   // ============================================================
   function puntuarPregunta(p) {
+    if (p.t === "d") return 0;
     if (p.t === "o") {
       if (p.resp == null) return 0;
       return p.opciones[p.resp].ok ? PUNTO : 0;
@@ -505,9 +543,10 @@
 
   function calcularNota() {
     var fracTotal = 0;
-    S.preguntas.forEach(function (p) { fracTotal += puntuarPregunta(p) / PUNTO; });
-    // Nota proporcional sobre 20, sin importar el nº exacto de preguntas
-    return (fracTotal / S.preguntas.length) * NOTA_MAX;
+    var puntuables = S.preguntas.filter(puntua);
+    puntuables.forEach(function (p) { fracTotal += puntuarPregunta(p) / PUNTO; });
+    // Nota proporcional sobre 20, solo con las preguntas que puntúan
+    return puntuables.length ? (fracTotal / puntuables.length) * NOTA_MAX : 0;
   }
 
   // ============================================================
@@ -531,7 +570,9 @@
     if (!S.examen.aleatorio) guardarMejor(examenId, nota);
 
     var aciertos = 0, parciales = 0;
-    S.preguntas.forEach(function (p) {
+    var puntuables = S.preguntas.filter(puntua);
+    var nDes = S.preguntas.length - puntuables.length;
+    puntuables.forEach(function (p) {
       var f = puntuarPregunta(p) / PUNTO;
       if (f === 1) aciertos++; else if (f > 0) parciales++;
     });
@@ -552,7 +593,8 @@
         '<p class="res-estado ' + (aprob ? "ok" : "mal") + '">' + (aprob ? "APROBADO" : "DESAPROBADO") + '</p>' +
         '<p class="res-linea">' + (S.examen.aleatorio ? "Aleatorio" : esc(S.examen.nombre)) + ' · ' + esc(S.curso.nombre) + ' · ' + esc(S.ciclo.nombre) + '</p>' +
         '<p class="res-linea">' + aciertos + ' correctas · ' + parciales + ' parciales · ' +
-          (S.preguntas.length - aciertos - parciales) + ' incorrectas de ' + S.preguntas.length + '</p>' +
+          (puntuables.length - aciertos - parciales) + ' incorrectas de ' + puntuables.length + '</p>' +
+        (nDes ? '<p class="res-linea">' + nDes + ' de desarrollo: compáralas con la respuesta modelo en el repaso</p>' : '') +
         '<p class="res-linea">Tiempo: ' + fmtTiempo(tiempo) + (porTiempo ? ' (se agotó el tiempo)' : '') + '</p>' +
       '</div>';
 
@@ -565,6 +607,21 @@
     var cont = $("#res-repaso");
     cont.innerHTML = "";
     S.preguntas.forEach(function (p, i) {
+      if (p.t === "d") {
+        if (filtro === "incorrectas") return;
+        var cardD = crear("div", "rep-card rep-des");
+        cardD.innerHTML = '<div class="rep-cab"><span class="rep-icono">✎</span>' +
+          '<span class="rep-num">P' + (i + 1) + '</span>' +
+          '<span class="rep-punt">desarrollo · no puntúa</span></div>' +
+          '<p class="rep-enun">' + esc(p.q) + '</p>' +
+          (p.cod ? '<details class="rep-code"><summary>Ver código</summary><pre class="q-code">' + esc(p.cod) + '</pre></details>' : '') +
+          '<p class="rep-sub">Tu respuesta</p>' +
+          (p.resp.trim() ? '<p class="rep-tuya">' + esc(p.resp.trim()) + '</p>' : '<p class="rep-sinresp">No respondida</p>') +
+          '<p class="rep-sub">Respuesta modelo</p>' +
+          '<p class="rep-exp q-modelo">' + esc(p.m) + '</p>';
+        cont.appendChild(cardD);
+        return;
+      }
       var punt = puntuarPregunta(p);
       var frac = punt / PUNTO;
       if (filtro === "incorrectas" && frac === 1) return;

@@ -136,12 +136,16 @@
     .q-badge-op { color:var(--green); border:1px solid rgba(0,255,136,0.3); }
     .q-badge-co { color:var(--cyan); border:1px solid rgba(0,229,255,0.3); }
     .q-badge-re { color:var(--yellow); border:1px solid rgba(255,215,0,0.3); }
+    .q-badge-de { color:var(--orange); border:1px solid rgba(255,140,26,0.35); }
     .q-code { font-family:var(--font-mono); font-size:0.82rem; line-height:1.55; color:var(--text); background:var(--bg); border:1px solid var(--dim); border-left:3px solid var(--cyan); padding:1rem 1.2rem; margin:-0.4rem 0 1.4rem; overflow-x:auto; white-space:pre; tab-size:4; }
 
     .q-resp { display:flex; flex-direction:column; gap:0.5rem; border:1px solid var(--dim); background:var(--bg3); padding:1rem; }
     .q-resp-label { font-family:var(--font-mono); font-size:0.62rem; color:var(--text-dim); letter-spacing:2px; text-transform:uppercase; }
     .q-resp-input { font-family:var(--font-mono); font-size:1rem; color:var(--text); background:var(--bg); border:1px solid var(--dim); padding:0.65rem 0.8rem; width:100%; max-width:360px; }
     .q-resp-ej { font-family:var(--font-mono); font-size:0.7rem; color:var(--text-dim); }
+    .q-des-input { font-family:var(--font-main); font-size:1rem; line-height:1.55; color:var(--text); background:var(--bg); border:1px solid var(--dim); padding:0.7rem 0.85rem; width:100%; resize:vertical; min-height:9rem; }
+    .q-des-input:focus { outline:none; border-color:var(--green); box-shadow:0 0 10px rgba(0,255,136,0.12); }
+    .q-modelo { white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text) !important; }
     .q-resp.correcta { border-color:var(--green); background:rgba(0,255,136,0.06); }
     .q-resp.incorrecta { border-color:var(--red); background:rgba(255,45,85,0.06); }
     .q-enun { font-family:var(--font-main); font-size:1.25rem; font-weight:600; color:var(--text); line-height:1.5; margin-bottom:1.4rem; }
@@ -169,6 +173,8 @@
     .q-feedback.ok { border-color:var(--green); background:rgba(0,255,136,0.05); }
     .q-feedback.mal { border-color:var(--red); background:rgba(255,45,85,0.05); }
     .q-feedback.parcial { border-color:var(--yellow); background:rgba(255,215,0,0.05); }
+    .q-feedback.modelo { border-color:var(--orange); background:rgba(255,140,26,0.05); }
+    .q-feedback.modelo .q-fb-res { color:var(--orange); }
     .q-fb-res { font-family:var(--font-mono); font-size:0.82rem; letter-spacing:1px; margin-bottom:0.4rem; }
     .q-feedback.ok .q-fb-res { color:var(--green); }
     .q-feedback.mal .q-fb-res { color:var(--red); }
@@ -203,6 +209,11 @@
     .rep-ok { border-left-color:var(--green); }
     .rep-mal { border-left-color:var(--red); }
     .rep-parcial { border-left-color:var(--yellow); }
+    .rep-des { border-left-color:var(--orange); }
+    .rep-des .rep-icono { color:var(--orange); }
+    .rep-sub { font-family:var(--font-mono); font-size:0.64rem; color:var(--text-dim); letter-spacing:2px; text-transform:uppercase; margin:0.8rem 0 0.35rem; }
+    .rep-tuya { font-size:0.95rem; color:var(--text); line-height:1.6; white-space:pre-line; padding:0.5rem 0.7rem; border:1px solid var(--dim); background:var(--bg3); }
+    .rep-des .rep-exp { margin-top:0; padding-top:0; border-top:none; }
     .rep-cab { display:flex; align-items:center; gap:0.7rem; font-family:var(--font-mono); font-size:0.7rem; color:var(--text-dim); margin-bottom:0.6rem; }
     .rep-icono { font-size:0.9rem; }
     .rep-ok .rep-icono { color:var(--green); } .rep-mal .rep-icono { color:var(--red); } .rep-parcial .rep-icono { color:var(--yellow); }
@@ -293,10 +304,10 @@
     <h1 class="hero-title">SIMULADOR DE <span>EXÁMENES</span></h1>
     <p class="hero-sub">Practica los exámenes de cada curso, ordenados por ciclo. Elige el ciclo, el curso y el examen, responde y recibe tu nota sobre 20 con el repaso de cada pregunta.</p>
     <div class="hero-stats">
-      <div class="stat"><span class="stat-num" id="stat-ciclos">2</span><span class="stat-label">CICLOS</span></div>
+      <div class="stat"><span class="stat-num" id="stat-ciclos">3</span><span class="stat-label">CICLOS</span></div>
       <div class="stat"><span class="stat-num" id="stat-cursos">2</span><span class="stat-label">CURSOS</span></div>
-      <div class="stat"><span class="stat-num" id="stat-examenes">5</span><span class="stat-label">EXÁMENES</span></div>
-      <div class="stat"><span class="stat-num" id="stat-preguntas">180</span><span class="stat-label">PREGUNTAS</span></div>
+      <div class="stat"><span class="stat-num" id="stat-examenes">9</span><span class="stat-label">EXÁMENES</span></div>
+      <div class="stat"><span class="stat-num" id="stat-preguntas">252</span><span class="stat-label">PREGUNTAS</span></div>
       <div class="stat"><span class="stat-num">/20</span><span class="stat-label">CALIFICACIÓN</span></div>
     </div>
   </div>
@@ -396,6 +407,7 @@
 <!-- Bancos de preguntas: un archivo por ciclo y curso (ver cabecera de app.js) -->
 <script src="datos/2025-2-fundamentos-ciberseguridad.js"></script>
 <script src="datos/2026-1-arquitectura-aplicaciones.js"></script>
+<script src="datos/2026-2-arquitectura-aplicaciones.js"></script>
 <script src="app.js"></script>
 <script src="../assets/cursor.js" defer></script>
 </body>
