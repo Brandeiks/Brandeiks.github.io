@@ -77,6 +77,74 @@
     "// Test 1: procesarPeticion(null, \"GET\", \"admin\")\n" +
     "// Test 2: procesarPeticion(\"https://app.universidad.edu.pe\", \"GET\", \"user\")";
 
+  var COD_CUPON =
+    "FUNCIÓN aplicarCupon(usosPrevios, montoCompra)\n" +
+    "    [header - no cuenta como línea ejecutable]\n" +
+    " 1: descuento ← 0\n" +
+    " 2: SI usosPrevios ≥ 1 ENTONCES\n" +
+    " 3:     REGISTRAR_LOG(\"Cupón ya usado\")\n" +
+    " 4:     RETORNAR 0\n" +
+    "    FIN SI                       ← delimitador, no cuenta\n" +
+    " 5: SI montoCompra < 50 ENTONCES\n" +
+    " 6:     descuento ← 5\n" +
+    "    SINO                         ← delimitador, no cuenta\n" +
+    " 7:     descuento ← montoCompra * 0.10\n" +
+    " 8:     SI descuento > 30 ENTONCES\n" +
+    " 9:         descuento ← 30\n" +
+    "        FIN SI                   ← delimitador, no cuenta\n" +
+    "    FIN SI                       ← delimitador, no cuenta\n" +
+    "10: RETORNAR descuento\n" +
+    "FIN FUNCIÓN\n" +
+    "\n" +
+    "Test A: aplicarCupon(0, 40)\n" +
+    "Test B: aplicarCupon(0, 200)";
+
+  var COD_RETIRAR =
+    "def retirar(self, monto: float, token_valido: bool) -> str:\n" +
+    "    # [header - no cuenta como línea ejecutable]\n" +
+    "    if not token_valido:                                   # línea 1\n" +
+    "        self.__registrar_evento(\"token invalido\")          # línea 2\n" +
+    "        return \"DENEGADO\"                                  # línea 3\n" +
+    "    if monto <= 0 or monto > self.__limite_diario:         # línea 4\n" +
+    "        return \"RECHAZADO: monto invalido\"                 # línea 5\n" +
+    "    if monto > self.__saldo:                               # línea 6\n" +
+    "        return \"RECHAZADO: saldo insuficiente\"             # línea 7\n" +
+    "    self.__saldo -= monto                                  # línea 8\n" +
+    "    self.__registrar_evento(\"retiro ok\")                   # línea 9\n" +
+    "    return \"APROBADO\"                                      # línea 10\n" +
+    "\n" +
+    "# Test 1: retirar(300, False), con saldo=500 y limite_diario=800\n" +
+    "# Test 2: retirar(700, True),  con saldo=500 y limite_diario=800";
+
+  var COD_WEBHOOK =
+    "function firmaValida(firma, secreto) {\n" +
+    "  // [header - no cuenta como línea ejecutable]\n" +
+    "  if (!firma || !secreto) {                          // línea 1\n" +
+    "    return false;                                    // línea 2\n" +
+    "  }\n" +
+    "  return firma === calcularHMAC(secreto);            // línea 3\n" +
+    "}\n" +
+    "\n" +
+    "function procesarWebhook(firma, secreto, evento) {\n" +
+    "  // [header - no cuenta como línea ejecutable]\n" +
+    "  if (!firmaValida(firma, secreto)) {                // línea 4\n" +
+    "    console.warn(\"Webhook rechazado\");               // línea 5\n" +
+    "    return 401;                                      // línea 6\n" +
+    "  }\n" +
+    "  if (evento === \"pago_confirmado\") {                // línea 7\n" +
+    "    marcarPedidoPagado();                            // línea 8\n" +
+    "    return 200;                                      // línea 9\n" +
+    "  }\n" +
+    "  if (evento === \"pago_revertido\") {                 // línea 10\n" +
+    "    return 202;                                      // línea 11\n" +
+    "  }\n" +
+    "  return 400;                                        // línea 12\n" +
+    "}\n" +
+    "\n" +
+    "// Test 1: procesarWebhook(null, \"s3cr3t\", \"pago_confirmado\")\n" +
+    "// Test 2: procesarWebhook(FIRMA_OK, \"s3cr3t\", \"pago_revertido\")\n" +
+    "//         donde FIRMA_OK es igual a calcularHMAC(\"s3cr3t\")";
+
   var EJ_LINEAS = "Ejemplo de formato: 1,3,4,10";
   var EJ_PORC = "Ejemplo de formato: 75.00% (no olvides el símbolo %)";
   var EJ_NUM = "Ingresa solo el número entero.";
@@ -266,6 +334,82 @@
         { t:"r", q:"Considerando el código de las funciones esOrigenPermitido y procesarPeticion, y que cada test solo prueba un conjunto de parámetros distinto, ¿cuántos tests como mínimo se necesitan para alcanzar un statement coverage del 100%?",
           cod:COD_PETICION, ej:EJ_NUM, r:["5"],
           e:"procesarPeticion tiene 5 retornos excluyentes: 403 por origen (7), 200 por GET (9), 401 por invitado (11), 403 por DELETE sin admin (14) y 201 (15). Cada test sale por uno solo: 5 tests." }
+      ]
+    },
+
+    /* ===================== FINAL ===================== */
+    {
+      id: "final",
+      nombre: "Examen Final",
+      abrev: "Final",
+      desc: "OWASP API Top 10 en casos (BOLA, flujos de negocio, consumo inseguro), JWT alg none, Fail-Safe Defaults, logging seguro, SAST vs DAST, Log4Shell, shift-left y statement coverage.",
+      preguntas: [
+        { t:"o", q:"En una app de citas médicas, GET /api/citas/{id} verifica que el JWT sea válido y devuelve la cita con ese id. Un paciente cambia el id de 1050 a 1051 y ve la cita de otro paciente. ¿Qué vulnerabilidad es y cuál es la corrección adecuada?",
+          op:["Broken Authentication (API2); reducir la expiración del token a 5 minutos","BOLA (API1); filtrar la consulta por el id de la cita y por el usuario autenticado (propietario), y responder 403/404 si no coincide","Cambiar los ids secuenciales por UUIDs, lo que elimina la vulnerabilidad","Broken Function Level Authorization (API5); agregar un middleware requireRole('paciente')"], c:1,
+          e:"La autenticación funciona; falla la autorización a nivel de objeto. Los UUID solo dificultan adivinar el id, no comprueban la propiedad del recurso." },
+        { t:"o", q:"En el laboratorio de JWT, un atacante cambia el header del token a {\"alg\":\"none\"}, modifica role a \"admin\" en el payload, elimina la firma y la API lo acepta. ¿Cuál es la causa raíz y su corrección?",
+          op:["El secreto es débil; se corrige usando un secreto de 64 caracteres","La API no fija el algoritmo esperado al verificar; se corrige con jwt.decode(token, key, algorithms=['HS256']), que rechaza 'none'","El token no tiene exp; se corrige agregando una expiración de 15 minutos","El token viaja en el header Authorization; se corrige enviándolo en el body"], c:1,
+          e:"Si el servidor confía en el alg que trae el propio token, 'none' desactiva la firma. Hay que fijar la lista de algoritmos permitidos al verificar." },
+        { t:"o", q:"Una aerolínea expone POST /api/reservas, que retiene asientos 15 minutos sin pago. Un bot reserva todos los asientos de un vuelo popular cada 15 minutos para revenderlos. Cada request está autenticado, cumple el esquema y el servidor no se satura. ¿Qué riesgo OWASP API describe mejor la situación?",
+          op:["API4 Unrestricted Resource Consumption; aumentar recursos y aplicar rate limiting global","API6 Unrestricted Access to Sensitive Business Flows; limitar el flujo de negocio (máximo de asientos retenidos por usuario), detectar automatización y exigir pago o verificación adicional","API1 BOLA; verificar que la reserva pertenezca al usuario","API8 Security Misconfiguration; desactivar el modo debug"], c:1,
+          e:"No hay saturación ni acceso a datos ajenos: el abuso está en automatizar un flujo de negocio legítimo. Se mitiga con límites del propio negocio y detección de bots." },
+        { t:"o", q:"Un servicio de envíos consume la API de un courier externo y usa el campo \"direccion\" de la respuesta en una consulta SQL construida por concatenación, porque \"viene de un partner confiable\". ¿Qué riesgo OWASP API aplica y qué se debe hacer?",
+          op:["API10 Unsafe Consumption of APIs; validar la respuesta del tercero contra un esquema, usar consultas parametrizadas y definir timeouts","API7 SSRF; bloquear el acceso a IPs internas desde el servidor","API9 Improper Inventory Management; documentar el endpoint del courier en Swagger","No hay riesgo si la comunicación con el partner es por HTTPS"], c:0,
+          e:"Los datos de una API de terceros son entrada no confiable: si el partner es comprometido, la inyección llega por ahí. HTTPS no valida el contenido." },
+        { t:"o", q:"Un endpoint de transferencias consulta un servicio antifraude con este código: try: riesgo = antifraude.evaluar(tx) except TimeoutError: riesgo = \"BAJO\". ¿Qué principio se viola y cuál es la alternativa correcta?",
+          op:["Fail-Safe Defaults; ante el timeout la transferencia debe rechazarse o quedar pendiente de revisión, registrando el error","Ninguno; prioriza la disponibilidad, que es parte de la tríada CIA","Encapsulación; la variable riesgo debería ser privada","Least Privilege; el servicio antifraude tiene demasiados permisos"], c:0,
+          e:"Ante un fallo el sistema debe quedar en el estado seguro (denegar), no en el permisivo. Si no, basta con provocar el timeout para saltarse el antifraude." },
+        { t:"o", q:"Una clase CuentaBancaria en Python expone self.saldo como atributo público y otro módulo ejecuta cuenta.saldo = -500. ¿Qué cambio aplica correctamente encapsulación para prevenir estados inválidos?",
+          op:["Renombrar el atributo a self.__saldo; el name mangling hace imposible leerlo o modificarlo desde fuera, así que no se necesita nada más","Hacer el atributo privado (self.__saldo) y exponer solo métodos depositar/retirar que validen el monto y mantengan la invariante saldo >= 0","Validar el saldo en cada lugar del código que lo modifica","Validar el saldo solo en el frontend antes de enviar la operación"], c:1,
+          e:"El name mangling solo renombra (_CuentaBancaria__saldo sigue accesible); la protección real está en que el estado solo cambie mediante métodos que validan." },
+        { t:"o", q:"¿Cuál de estas líneas de log es la más adecuada para un endpoint de transferencias en producción?",
+          op:["logger.info(f\"transfer {user.email} {password} {monto}\")","logger.info(json.dumps({\"event\": \"transfer_attempt\", \"user_id\": uid, \"monto\": monto, \"request_id\": rid}))","logger.debug(json.dumps({\"event\": \"transfer\", \"token\": jwt, \"tarjeta\": numero_tarjeta})), porque en nivel DEBUG no hay riesgo","print(request.body)"], c:1,
+          e:"Log estructurado, con un evento, identificadores y request_id para correlacionar, y sin secretos (contraseñas, tokens, tarjetas) en ningún nivel." },
+        { t:"o", q:"Bandit reporta B608 (posible SQL injection) en una consulta construida con f-string, pero el valor interpolado es una constante interna, no un input del usuario. ¿Cómo debe tratarse este hallazgo?",
+          op:["Como vulnerabilidad crítica; bloquear el deploy hasta eliminarla","Como probable falso positivo: validarlo manualmente, documentar la justificación (por ejemplo # nosec con comentario) y, de preferencia, refactorizar a consulta parametrizada","Desactivar Bandit en todo el archivo para evitar ruido","Ignorarlo, porque DAST lo detectará si fuera real"], c:1,
+          e:"Los hallazgos de SAST se triagean: se confirma a mano, se suprime de forma puntual y justificada, y lo ideal es dejar el código sin el patrón riesgoso." },
+        { t:"o", q:"Bandit y CodeQL pasan en verde, pero ZAP en staging reporta que faltan los headers Content-Security-Policy y X-Frame-Options y que la cookie de sesión no tiene HttpOnly. ¿Por qué SAST no lo detectó?",
+          op:["Porque Bandit está mal configurado; con las reglas correctas siempre lo detectaría","Porque son problemas de configuración que solo se ven en las respuestas de la app en ejecución (servidor, middleware, despliegue); DAST complementa a SAST","Porque son falsos positivos típicos de ZAP y deben ignorarse","Porque SAST solo analiza código JavaScript"], c:1,
+          e:"SAST lee el código fuente; los headers y flags de cookies suelen depender del servidor o del despliegue y solo aparecen en las respuestas HTTP reales." },
+        { t:"o", q:"En diciembre de 2021 un equipo actualizó log4j-core de 2.14.1 a 2.15.0 y cerró el ticket como \"remediado\". Según la cadena de parches de Log4Shell, ¿cuál es la evaluación correcta?",
+          op:["Correcto: 2.15.0 fue la versión que corrigió CVE-2021-44228","Incompleto: 2.15.0 dejó abierta CVE-2021-45046 y siguieron más CVEs; la versión mínima con las cuatro resueltas es 2.17.1","Innecesario: bastaba con una regla de WAF que bloquee ${jndi:","Correcto, siempre que se reinicien los servidores después de actualizar"], c:1,
+          e:"Cadena: 2.15.0 (44228) → 2.16.0 (45046) → 2.17.0 (45105) → 2.17.1 (44832). Los WAF se evadían con ofuscación del payload." },
+        { t:"o", q:"Un equipo quiere aplicar shift-left en su pipeline Commit → Build → Test → Deploy. ¿Qué ubicación de controles es la más adecuada?",
+          op:["SAST, secret scanning y SCA en el commit/PR; unit e integration tests en el build; DAST contra staging; monitoreo y alertas en producción","Todos los escaneos justo antes de producción, para no frenar a los desarrolladores","DAST en cada commit sobre el código fuente y SAST contra producción","Solo SCA, porque el 80% del código moderno proviene de dependencias"], c:0,
+          e:"Cada control va donde puede funcionar: SAST/SCA sobre el código lo antes posible, DAST necesita la app corriendo (staging) y producción se vigila con monitoreo." },
+
+        /* ---- Ejercicio 1: aplicarCupon ---- */
+        { t:"r", q:"Función aplicarCupon con Test A: aplicarCupon(0, 40) y Test B: aplicarCupon(0, 200). El header y los delimitadores de bloque (SINO, FIN SI, FIN FUNCIÓN) no cuentan como líneas ejecutables y no están numerados. Señala en orden numérico las líneas que se ejecutan con el Test B, separadas por comas sin espacios.",
+          cod:COD_CUPON, ej:EJ_LINEAS, r:["1,2,5,7,8,10"],
+          e:"usosPrevios = 0 (no entra a 3-4); 200 no es < 50, así que va al SINO: 7 calcula 20, y en 8 20 > 30 es falso (no ejecuta 9). Termina en 10." },
+        { t:"r", q:"Considerando los Tests A y B en conjunto y el pseudocódigo de la función aplicarCupon, indica el porcentaje de statement coverage con 2 decimales redondeados hacia arriba.",
+          cod:COD_CUPON, ej:EJ_PORC, r:["70.00%","70,00%"],
+          e:"Hay 10 líneas ejecutables. Test A cubre 1,2,5,6,10 y Test B 1,2,5,7,8,10: en conjunto 7 líneas (faltan 3, 4 y 9). 7/10 = 70.00%." },
+        { t:"r", q:"Considerando el pseudocódigo de la función aplicarCupon, y que cada test prueba un conjunto de parámetros distinto, ¿cuántos tests como mínimo se necesitan para alcanzar un statement coverage del 100%?",
+          cod:COD_CUPON, ej:EJ_NUM, r:["3"],
+          e:"Un test con cupón usado (3-4), uno con compra < 50 (6) y uno con compra > 300 (7, 8 y 9). Esos caminos son excluyentes: 3 tests." },
+
+        /* ---- Ejercicio 2: retirar ---- */
+        { t:"r", q:"Método retirar con saldo=500 y limite_diario=800. El header y el else no cuentan como líneas ejecutables. Con Test 1: retirar(300, False) y Test 2: retirar(700, True), señala en orden numérico las líneas que se ejecutan con el Test 2, separadas por comas sin espacios.",
+          cod:COD_RETIRAR, ej:EJ_LINEAS, r:["1,4,6,7"],
+          e:"El token es válido (salta 2-3); 700 está entre 0 y 800 (salta 5); 700 > 500 de saldo, así que retorna en 7. Resultado: 1,4,6,7." },
+        { t:"r", q:"Considerando los Tests 1 y 2 en conjunto y el código del método retirar, indica el porcentaje de statement coverage con 2 decimales redondeados hacia arriba.",
+          cod:COD_RETIRAR, ej:EJ_PORC, r:["60.00%","60,00%"],
+          e:"Hay 10 líneas ejecutables. Test 1 cubre 1,2,3 y Test 2 cubre 1,4,6,7: en conjunto 6 líneas (faltan 5, 8, 9 y 10). 6/10 = 60.00%." },
+        { t:"r", q:"Considerando el código del método retirar, y que cada test prueba un conjunto de parámetros distinto, ¿cuántos tests como mínimo se necesitan para alcanzar un statement coverage del 100%?",
+          cod:COD_RETIRAR, ej:EJ_NUM, r:["4"],
+          e:"Hay 4 salidas excluyentes: DENEGADO (2-3), monto inválido (5), saldo insuficiente (7) y APROBADO (8-10). 4 tests." },
+
+        /* ---- Ejercicio 3: firmaValida + procesarWebhook ---- */
+        { t:"r", q:"Funciones firmaValida y procesarWebhook, donde FIRMA_OK es igual a calcularHMAC(\"s3cr3t\"). Los headers y las llaves de cierre no cuentan como líneas ejecutables. Con Test 1: procesarWebhook(null, \"s3cr3t\", \"pago_confirmado\") y Test 2: procesarWebhook(FIRMA_OK, \"s3cr3t\", \"pago_revertido\"), señala en orden numérico las líneas que se ejecutan con el Test 2, separadas por comas sin espacios.",
+          cod:COD_WEBHOOK, ej:EJ_LINEAS, r:["1,3,4,7,10,11"],
+          e:"La línea 4 llama a firmaValida: ejecuta la 1 (firma y secreto existen) y la 3 (la firma coincide). De vuelta, 7 es falsa y 10 es verdadera, así que retorna en 11." },
+        { t:"r", q:"Considerando los Tests 1 y 2 en conjunto y el código de las funciones firmaValida y procesarWebhook, indica el porcentaje de statement coverage con 2 decimales redondeados hacia arriba.",
+          cod:COD_WEBHOOK, ej:EJ_PORC, r:["75.00%","75,00%"],
+          e:"Hay 12 líneas ejecutables. Test 1 cubre 1,2,4,5,6 y Test 2 cubre 1,3,4,7,10,11: en conjunto 9 líneas (faltan 8, 9 y 12). 9/12 = 75.00%." },
+        { t:"r", q:"Considerando el código de las funciones firmaValida y procesarWebhook, y que cada test prueba un conjunto de parámetros distinto, ¿cuántos tests como mínimo se necesitan para alcanzar un statement coverage del 100%?",
+          cod:COD_WEBHOOK, ej:EJ_NUM, r:["4"],
+          e:"procesarWebhook tiene 4 retornos excluyentes: 401 (6), 200 (9), 202 (11) y 400 (12). El de 401 con firma nula cubre la 2 y cualquiera de los otros cubre la 3: 4 tests." }
       ]
     }
 
